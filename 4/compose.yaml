@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:latest
+    container_name: postgres
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: mydb
+    secrets:
+      - db_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d mydb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  debian_psql:
+    build:
+      context: ./debian_psql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    secrets:
+      - db_password
+    command: >
+      bash -c "
+        export PGPASSWORD=$$(cat /run/secrets/db_password) &&
+        psql -h $$PGHOST -U $$PGUSER -d $$PGDATABASE -c 'SELECT 1;' &&
+        sleep 5
+      "
+
+secrets:
+  db_password:
+    file: ./db_password.txt
+
